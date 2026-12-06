@@ -344,6 +344,10 @@
 
             document.getElementById('printPdfButton').disabled = false;
             document.getElementById('statusText').textContent = 'Sẵn sàng in khổ 100mm x 30mm.';
+
+            if (/Android/i.test(navigator.userAgent)) {
+                setTimeout(printPdf, 200);
+            }
         }
 
         function printPdf() {
