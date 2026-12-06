@@ -194,6 +194,7 @@
     <script>
         let currentPdfBlob = null;
         let currentPdfUrl = null;
+        let currentPngDataUrl = null;
         let currentFileName = 'nhan_thung.pdf';
 
         function fitTextToContainer(el) {
@@ -330,6 +331,7 @@
             });
 
             const imgData = canvas.toDataURL('image/png');
+            currentPngDataUrl = imgData;
             doc.addImage(imgData, 'PNG', 0, 0, 100, 30);
 
             if (currentPdfUrl) {
@@ -345,22 +347,16 @@
         }
 
         function printPdf() {
-            if (!currentPdfUrl) return;
             const isAndroid = /Android/i.test(navigator.userAgent);
 
-            if (isAndroid) {
-                // Android không hỗ trợ in PDF qua iframe ẩn -> mở thẳng file PDF để in
-                const opened = window.open(currentPdfUrl, '_blank');
-                if (!opened) {
-                    const link = document.createElement('a');
-                    link.href = currentPdfUrl;
-                    link.download = currentFileName;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                }
+            if (isAndroid && currentPngDataUrl) {
+                // Gửi thẳng ảnh tem sang RawBT để in ngay qua Bluetooth, không tải file PDF
+                document.getElementById('statusText').textContent = 'Đang gửi lệnh in sang RawBT...';
+                window.location.href = 'rawbt:' + currentPngDataUrl;
                 return;
             }
+
+            if (!currentPdfUrl) return;
 
             // PC & iOS: nạp PDF vào iframe ẩn và gọi hộp thoại in trực tiếp
             const frame = document.getElementById('pdfPrintFrame');
