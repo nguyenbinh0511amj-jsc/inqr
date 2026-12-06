@@ -6,48 +6,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>In nhãn thùng hàng</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <style>
-        * {
-            box-sizing: border-box;
-        }
-
         body {
             font-family: Arial, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-height: 100vh;
+            height: 100vh;
             margin: 0;
-            padding: 16px;
             background-color: #f8f9fa;
         }
 
         #printPreview {
-            width: min(100mm, 92vw);
-            aspect-ratio: 100 / 30;
+            width: 100mm;
+            height: 30mm;
             display: flex;
             margin-bottom: 20px;
             background-color: white;
-            border: 3px solid #000;
+            border: 3px solid #000; /* Thêm khung tổng thể */
+            box-sizing: border-box;
         }
 
         .print-label-qr {
-            flex: 0 0 30%;
-            padding: 6px;
+            flex: 0 0 auto;
+            padding: 7px;
             display: flex;
             justify-content: center;
             align-items: center;
-            border-right: 3px solid #000;
-            overflow: hidden;
-        }
-
-        .print-label-qr img,
-        .print-label-qr canvas {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
+            border-right: 3px solid #000; /* Thêm đường kẻ phân cách */
         }
 
         .print-label-info {
@@ -62,53 +50,14 @@
             white-space: nowrap;
         }
 
-        .actions {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            width: min(100mm, 92vw);
-        }
-
-        .btn {
-            width: 100%;
-            padding: 14px 18px;
+        #printButton {
+            padding: 10px 20px;
             font-size: 16px;
-            font-weight: bold;
             cursor: pointer;
-            border: none;
-            border-radius: 8px;
-            transition: opacity 0.2s;
-        }
-
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .btn-primary {
             background-color: #007bff;
             color: white;
-        }
-
-        .btn-secondary {
-            background-color: #28a745;
-            color: white;
-        }
-
-        .btn-outline {
-            background-color: transparent;
-            color: #495057;
-            border: 1px solid #ced4da;
-            font-weight: normal;
-            font-size: 14px;
-            padding: 10px 14px;
-        }
-
-        #statusText {
-            margin-top: 12px;
-            font-size: 13px;
-            color: #6c757d;
-            text-align: center;
+            border: none;
+            border-radius: 5px;
         }
 
         #printArea {
@@ -126,9 +75,7 @@
                 padding: 0;
                 width: 100mm;
                 height: 30mm;
-                min-height: 0;
                 overflow: hidden;
-                background: white;
             }
 
             #printArea {
@@ -141,8 +88,7 @@
             }
 
             #printPreview,
-            .actions,
-            #statusText {
+            #printButton {
                 display: none !important;
             }
 
@@ -182,35 +128,56 @@
 
 <body>
     <div id="printPreview"></div>
-
-    <div class="actions">
-        <a id="rawbtLink" class="btn btn-primary" style="display:none; text-align:center; text-decoration:none;" href="#">In nhãn ngay (RawBT)</a>
-        <button id="printPdfButton" class="btn btn-primary" disabled>In nhãn (100x30mm)</button>
-    </div>
-    <div id="statusText">Đang chuẩn bị nhãn...</div>
-
-    <iframe id="pdfPrintFrame" style="display:none;"></iframe>
+    <button id="printButton">In nhãn</button>
     <div id="printArea"></div>
 
     <script>
-        let currentPdfBlob = null;
-        let currentPdfUrl = null;
-        let currentPngDataUrl = null;
-        let currentFileName = 'nhan_thung.pdf';
+        // // Vô hiệu hóa chuột phải
+        // document.addEventListener('contextmenu', function (e) {
+        //     e.preventDefault();
+        // }, false);
+
+        // // Vô hiệu hóa phím tắt
+        // document.onkeydown = function (e) {
+        //     // Vô hiệu hóa F12
+        //     if (e.keyCode == 123) {
+        //         return false;
+        //     }
+        //     // Vô hiệu hóa Ctrl+Shift+I
+        //     if (e.ctrlKey && e.shiftKey && e.keyCode == 'I'.charCodeAt(0)) {
+        //         return false;
+        //     }
+        //     // Vô hiệu hóa Ctrl+Shift+J
+        //     if (e.ctrlKey && e.shiftKey && e.keyCode == 'J'.charCodeAt(0)) {
+        //         return false;
+        //     }
+        //     // Vô hiệu hóa Ctrl+U
+        //     if (e.ctrlKey && e.keyCode == 'U'.charCodeAt(0)) {
+        //         return false;
+        //     }
+        // };
 
         function fitTextToContainer(el) {
             const container = el.parentElement;
-            if (!container || container.clientWidth === 0) return;
+            if (!container) return;
             let fontSize = 70;
             el.style.fontSize = fontSize + 'px';
             el.style.whiteSpace = 'nowrap';
-            while (el.scrollWidth > container.clientWidth && fontSize > 8) {
+            while (
+                el.scrollWidth > container.clientWidth
+                && fontSize > 8
+            ) {
                 fontSize -= 1;
                 el.style.fontSize = fontSize + 'px';
             }
         }
 
-        function displayPrintPreview(id) {
+        function loadData(item, id, allDetails) {
+            displayPrintPreview(item, id, allDetails);
+            preparePrintLabel(item, id, allDetails);
+        }
+
+        function displayPrintPreview(ngaynhan, id, allDetails) {
             const printPreview = document.getElementById('printPreview');
             printPreview.innerHTML = '';
 
@@ -228,17 +195,19 @@
             printPreview.appendChild(printLabelQr);
             printPreview.appendChild(printLabelInfo);
 
-            new QRCode(printLabelQr, {
-                text: String(id),
-                width: 240,
-                height: 240,
+            const qrContent = `${id}`;
+            new QRCode(document.getElementById("previewQRCode"), {
+                text: qrContent,
+                width: 100,
+                height: 100,
                 correctLevel: QRCode.CorrectLevel.H
             });
 
+            // Tự động điều chỉnh font sau khi QR render xong
             setTimeout(() => fitTextToContainer(labelInfoText), 50);
         }
 
-        function preparePrintLabel(id) {
+        function preparePrintLabel(ngaynhan, id, allDetails) {
             const printArea = document.getElementById('printArea');
             printArea.innerHTML = '';
 
@@ -247,6 +216,7 @@
 
             const printLabelQr = document.createElement('div');
             printLabelQr.className = 'print-label-qr';
+            printLabelQr.id = 'printQRCode';
 
             const printLabelInfo = document.createElement('div');
             printLabelInfo.className = 'print-label-info';
@@ -259,150 +229,36 @@
             printLabel.appendChild(printLabelInfo);
             printArea.appendChild(printLabel);
 
-            new QRCode(printLabelQr, {
-                text: String(id),
+            const qrContent = `${id}`;
+            new QRCode(document.getElementById("printQRCode"), {
+                text: qrContent,
                 width: 100,
                 height: 100,
                 correctLevel: QRCode.CorrectLevel.H
             });
-        }
 
-        function buildPdfFromCanvas(id) {
-            const qrCanvas = document.querySelector('#previewQRCode canvas');
-            if (!qrCanvas || !window.jspdf) {
-                document.getElementById('statusText').textContent = 'Không thể tạo PDF. Vui lòng thử lại.';
-                return;
-            }
-
-            // 100mm x 30mm ở tỉ lệ 12px/mm (~305 DPI)
-            const width = 1200;
-            const height = 360;
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-
-            // Nền trắng
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, width, height);
-
-            // Khung viền ngoài và đường kẻ phân cách
-            const border = 10;
-            const dividerX = 360;
-            ctx.strokeStyle = '#000000';
-            ctx.lineWidth = border;
-            ctx.strokeRect(border / 2, border / 2, width - border, height - border);
-
-            ctx.beginPath();
-            ctx.moveTo(dividerX, border / 2);
-            ctx.lineTo(dividerX, height - border / 2);
-            ctx.stroke();
-
-            // Vẽ mã QR sắc nét vào ô bên trái
-            const qrSize = 290;
-            const qrX = (dividerX - qrSize) / 2;
-            const qrY = (height - qrSize) / 2;
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-
-            // Vẽ mã thùng vào ô bên phải, tự động thu nhỏ chữ nếu dài
-            const textAreaWidth = width - dividerX - 16;
-            const textCenterX = dividerX + (width - dividerX) / 2;
-            const textCenterY = height / 2 + 6;
-            let fontSize = 230;
-
-            ctx.fillStyle = '#000000';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-
-            do {
-                ctx.font = `bold ${fontSize}px Arial, sans-serif`;
-                if (ctx.measureText(id).width <= textAreaWidth) break;
-                fontSize -= 6;
-            } while (fontSize > 28);
-
-            ctx.fillText(id, textCenterX, textCenterY);
-
-            // Xuất PDF khổ cứng 100mm x 30mm
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({
-                orientation: 'landscape',
-                unit: 'mm',
-                format: [100, 30]
-            });
-
-            const imgData = canvas.toDataURL('image/png');
-            doc.addImage(imgData, 'PNG', 0, 0, 100, 30);
-
-            // Tạo ảnh gọn 800x240 (chuẩn 203 DPI cho 100x30mm) để gửi sang RawBT nhẹ và nhanh hơn
-            const rawbtCanvas = document.createElement('canvas');
-            rawbtCanvas.width = 800;
-            rawbtCanvas.height = 240;
-            const rawbtCtx = rawbtCanvas.getContext('2d');
-            rawbtCtx.drawImage(canvas, 0, 0, 800, 240);
-            currentPngDataUrl = rawbtCanvas.toDataURL('image/png');
-
-            if (currentPdfUrl) {
-                URL.revokeObjectURL(currentPdfUrl);
-            }
-            const safeName = String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
-            currentFileName = `nhan_${safeName}.pdf`;
-            currentPdfBlob = doc.output('blob');
-            currentPdfUrl = URL.createObjectURL(currentPdfBlob);
-
-            const isAndroid = /Android/i.test(navigator.userAgent);
-            if (isAndroid) {
-                const rawbtLink = document.getElementById('rawbtLink');
-                rawbtLink.href = 'rawbt:' + currentPngDataUrl;
-                rawbtLink.style.display = 'block';
-                document.getElementById('printPdfButton').style.display = 'none';
-                document.getElementById('statusText').textContent = 'Sẵn sàng in qua RawBT (XP-P441B).';
-                setTimeout(() => rawbtLink.click(), 200);
-            } else {
-                document.getElementById('printPdfButton').disabled = false;
-                document.getElementById('statusText').textContent = 'Sẵn sàng in khổ 100mm x 30mm.';
-            }
-        }
-
-        function printPdf() {
-            const isAndroid = /Android/i.test(navigator.userAgent);
-
-            if (isAndroid && currentPngDataUrl) {
-                // Gửi thẳng ảnh tem sang RawBT để in ngay qua Bluetooth, không tải file PDF
-                document.getElementById('statusText').textContent = 'Đang gửi lệnh in sang RawBT...';
-                window.location.href = 'rawbt:' + currentPngDataUrl;
-                return;
-            }
-
-            if (!currentPdfUrl) return;
-
-            // PC & iOS: nạp PDF vào iframe ẩn và gọi hộp thoại in trực tiếp
-            const frame = document.getElementById('pdfPrintFrame');
-            frame.onload = function () {
-                try {
-                    frame.contentWindow.focus();
-                    frame.contentWindow.print();
-                } catch (e) {
-                    window.open(currentPdfUrl, '_blank');
-                }
-            };
-            frame.src = currentPdfUrl;
+            // Tự động điều chỉnh font sau khi QR render xong
+            setTimeout(() => fitTextToContainer(labelInfoText), 50);
         }
 
         window.onload = function () {
             const urlParams = new URLSearchParams(window.location.search);
             const specificId = urlParams.get('id_thung');
+            const item = urlParams.get('item');
+            const allDetails = urlParams.get('allDetails');
 
             if (specificId) {
-                displayPrintPreview(specificId);
-                preparePrintLabel(specificId);
-                setTimeout(() => buildPdfFromCanvas(specificId), 120);
+                loadData(item, specificId, allDetails);
+                setTimeout(function () {
+                    window.print();
+                }, 500);
             } else {
-                document.getElementById('statusText').textContent = 'Thiếu tham số id_thung trên URL.';
                 alert('ID không được cung cấp trong URL.');
             }
 
-            document.getElementById('printPdfButton').addEventListener('click', printPdf);
+            document.getElementById('printButton').addEventListener('click', function () {
+                window.print();
+            });
         };
     </script>
 </body>
