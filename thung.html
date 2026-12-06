@@ -184,6 +184,7 @@
     <div id="printPreview"></div>
 
     <div class="actions">
+        <a id="rawbtLink" class="btn btn-primary" style="display:none; text-align:center; text-decoration:none;" href="#">In nhãn ngay (RawBT)</a>
         <button id="printPdfButton" class="btn btn-primary" disabled>In nhãn (100x30mm)</button>
     </div>
     <div id="statusText">Đang chuẩn bị nhãn...</div>
@@ -331,8 +332,15 @@
             });
 
             const imgData = canvas.toDataURL('image/png');
-            currentPngDataUrl = imgData;
             doc.addImage(imgData, 'PNG', 0, 0, 100, 30);
+
+            // Tạo ảnh gọn 800x240 (chuẩn 203 DPI cho 100x30mm) để gửi sang RawBT nhẹ và nhanh hơn
+            const rawbtCanvas = document.createElement('canvas');
+            rawbtCanvas.width = 800;
+            rawbtCanvas.height = 240;
+            const rawbtCtx = rawbtCanvas.getContext('2d');
+            rawbtCtx.drawImage(canvas, 0, 0, 800, 240);
+            currentPngDataUrl = rawbtCanvas.toDataURL('image/png');
 
             if (currentPdfUrl) {
                 URL.revokeObjectURL(currentPdfUrl);
@@ -342,11 +350,17 @@
             currentPdfBlob = doc.output('blob');
             currentPdfUrl = URL.createObjectURL(currentPdfBlob);
 
-            document.getElementById('printPdfButton').disabled = false;
-            document.getElementById('statusText').textContent = 'Sẵn sàng in khổ 100mm x 30mm.';
-
-            if (/Android/i.test(navigator.userAgent)) {
-                setTimeout(printPdf, 200);
+            const isAndroid = /Android/i.test(navigator.userAgent);
+            if (isAndroid) {
+                const rawbtLink = document.getElementById('rawbtLink');
+                rawbtLink.href = 'rawbt:' + currentPngDataUrl;
+                rawbtLink.style.display = 'block';
+                document.getElementById('printPdfButton').style.display = 'none';
+                document.getElementById('statusText').textContent = 'Sẵn sàng in qua RawBT (XP-P441B).';
+                setTimeout(() => rawbtLink.click(), 200);
+            } else {
+                document.getElementById('printPdfButton').disabled = false;
+                document.getElementById('statusText').textContent = 'Sẵn sàng in khổ 100mm x 30mm.';
             }
         }
 
